@@ -102,13 +102,14 @@ function runStateMigrationsOnce(sql: NonNullable<ReturnType<typeof getNeonSql>>)
  * Called every 3 seconds by every connected client for real-time multiplayer sync.
  * Lightweight: only fetches fields that change during gameplay.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const sql = getNeonSql();
   if (!sql) {
     return NextResponse.json({ success: false, error: 'DB not configured' }, { status: 503 });
   }
 
   try {
+    const weekendOnly = new URL(request.url).searchParams.get('weekendOnly') === '1';
     await runStateMigrationsOnce(sql);
 
     // First Hyper rounds get a shared, server-timed card-pick window. Fetan
@@ -216,6 +217,7 @@ export async function GET() {
       const isFetan = game.category === 'HYPER_FETAN' || game.game_type === 'HYPER_FETAN';
       const isSpecial = game.category === 'HYPER_SPECIAL' || game.game_type === 'HYPER_SPECIAL';
       const isWeekend = game.category === 'HYPER_WEEKEND' || game.game_type === 'WEEKEND_LOTTERY';
+      if (weekendOnly && !isWeekend) continue;
       const catKey = String(game.category || game.game_type || '');
       const customOverride = botSettingsMap[catKey] ?? (game.custom_bot_count ? Number(game.custom_bot_count) : null);
 
@@ -340,6 +342,8 @@ export async function GET() {
             ? Math.max(1, Math.floor((Date.now() - roundStartedAt) / SPECIAL_BALL_INTERVAL_MS) + 1 - drawn.length)
             : isFetan
               ? Math.max(1, Math.floor((Date.now() - roundStartedAt) / FETAN_BALL_INTERVAL_MS) + 1 - drawn.length)
+              : isWeekend && roundStartedAt > 0
+                ? Math.max(1, Math.floor((Date.now() - roundStartedAt) / WEEKEND_BALL_INTERVAL_MS) + 1 - drawn.length)
               : 1;
           const ballsToDraw = Math.min(remaining.length, dueDrawCount);
           for (let i = 0; i < ballsToDraw; i++) {

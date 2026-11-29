@@ -2423,7 +2423,7 @@ export default function BingoGameRoom({ gameId, onBack, onChangeGameId, onOpenLo
                 </div>
               );
             })()
-          ) : (
+          ) : isWeekendGame ? null : (
             /* No cards yet — Card Purchase Area */
             <div className="flex flex-col items-center justify-center py-6 px-3 text-center space-y-3.5 bg-white rounded-2xl border border-slate-200 mx-1 shadow-xs">
               {/* Insufficient Balance Notice with Deposit Action */}
