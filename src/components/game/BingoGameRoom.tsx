@@ -661,19 +661,70 @@ export default function BingoGameRoom({ gameId, onBack, onChangeGameId, onOpenLo
   const openLotteryTabRef = React.useRef(onOpenLotteryTab);
   const fetanWinnerDeadlineRef = React.useRef<number | null>(null);
   const fetanWinnerGameIdRef = React.useRef<string | null>(null);
+  const weekendWinnerDeadlineRef = React.useRef<number | null>(null);
+  const weekendWinnerGameIdRef = React.useRef<string | null>(null);
+  const weekendWinnerRedirectedGameIdRef = React.useRef<string | null>(null);
   resetGameRoundRef.current = resetGameRound;
   openLotteryTabRef.current = onOpenLotteryTab;
 
   useEffect(() => {
-    if (!hasGameWinner || isFetanGame) return;
+    if (!hasGameWinner || isFetanGame) {
+      if (isWeekendGame) {
+        weekendWinnerDeadlineRef.current = null;
+        weekendWinnerGameIdRef.current = currentGame.id;
+        weekendWinnerRedirectedGameIdRef.current = null;
+      }
+      return;
+    }
+
+    // Weekend state refreshes can replace the winners array several times
+    // during the announcement. Keep one deadline per round based on the
+    // recorded claim time (or first observation if missing), and check it even
+    // while Telegram is inactive so the scheduled 10-minute end is a fallback.
+    if (isWeekendGame) {
+      if (weekendWinnerGameIdRef.current !== currentGame.id || weekendWinnerDeadlineRef.current === null) {
+        const latestClaim = (currentGame.winners || [])
+          .map((winner) => Date.parse(winner.claimedAt || ''))
+          .filter(Number.isFinite)
+          .reduce((latest, claimedAt) => Math.max(latest, claimedAt), 0);
+        weekendWinnerGameIdRef.current = currentGame.id;
+        weekendWinnerDeadlineRef.current = latestClaim > 0 ? latestClaim + 30_000 : Date.now() + 30_000;
+        weekendWinnerRedirectedGameIdRef.current = null;
+      }
+      const deadline = weekendWinnerDeadlineRef.current ?? Date.now() + 30_000;
+      weekendWinnerDeadlineRef.current = deadline;
+      let completed = false;
+      const update = () => {
+        const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        setAnnouncementSecondsLeft(secondsLeft);
+        if (secondsLeft > 0 || completed || weekendWinnerRedirectedGameIdRef.current === currentGame.id) return;
+
+        completed = true;
+        weekendWinnerRedirectedGameIdRef.current = currentGame.id;
+        setShowWinnerModal(false);
+        openLotteryTabRef.current?.();
+      };
+
+      const timer = window.setInterval(update, 250);
+      const unsubscribe = subscribeToMiniAppActivity((active) => {
+        if (active) update();
+      });
+      const resume = () => update();
+      window.addEventListener('focus', resume);
+      update();
+
+      return () => {
+        clearInterval(timer);
+        unsubscribe();
+        window.removeEventListener('focus', resume);
+      };
+    }
 
     const latestClaim = (currentGame.winners || [])
       .map((winner) => Date.parse(winner.claimedAt || ''))
       .filter(Number.isFinite)
       .reduce((latest, claimedAt) => Math.max(latest, claimedAt), 0);
-    const deadline = isWeekendGame
-      ? (latestClaim > 0 ? latestClaim + 30_000 : Date.now() + 30_000)
-      : latestClaim > 0 ? latestClaim + 10_000 : Date.now() + 10_000;
+    const deadline = latestClaim > 0 ? latestClaim + 10_000 : Date.now() + 10_000;
     let completed = false;
     const update = () => {
       if (isHiddenRef.current) return;
@@ -684,12 +735,6 @@ export default function BingoGameRoom({ gameId, onBack, onChangeGameId, onOpenLo
       completed = true;
       clearInterval(timer);
       setShowWinnerModal(false);
-      if (isWeekendGame) {
-        if (openLotteryTabRef.current) {
-          openLotteryTabRef.current();
-        }
-        return;
-      }
       resetGameRoundRef.current(currentGame.id);
       if (isSpecialGame) {
         // Special card purchases stay on the room's plus picker during its
