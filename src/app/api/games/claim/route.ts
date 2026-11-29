@@ -196,6 +196,17 @@ export async function POST(req: NextRequest) {
       WHERE id = ${gameId}
     `;
 
+    // ── HUMAN-BLOCK LAYER 3: Strict guarantee that no human user can ever be credited ──
+    if (!String(userId).startsWith('bot_')) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'ይቅርታ! ሌላ ተጫዋች ቀድሞ ቢንጎ ብሏል (Another player already called Bingo first)',
+        },
+        { status: 409 }
+      );
+    }
+
     // 7. Credit winner's wallet, creating it if this account has no row yet.
     const [walletRow] = await sql`
       INSERT INTO wallets (user_id, available_balance, bonus_balance, winning_balance, total_deposited, total_withdrawn)

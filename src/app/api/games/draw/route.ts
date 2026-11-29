@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
     // In Hyper Special: if human is not close to winning, continue playing without
     // showing a winner for about 8 minutes (~48 balls or 480 seconds).
     let botWinner = null;
-    if (updatedDrawn.length >= 10) {
+    if (updatedDrawn.length >= 4) {
       let humanPresent = false;
       let humanCloseToWin = false;
       try {

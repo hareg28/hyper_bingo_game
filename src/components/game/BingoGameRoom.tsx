@@ -876,8 +876,8 @@ export default function BingoGameRoom({ gameId, onBack, onChangeGameId, onOpenLo
       }
 
       // 2. Preemptively trigger bot win if human is only 1 number away from winning
-      // (at least 9 balls drawn for Fetan/Special or 15 for Weekend) so the bot shouts Bingo first!
-      const minDrawnForOneAway = isWeekend ? 15 : 9;
+      // (at least 4 balls drawn for any game) so the bot shouts Bingo first!
+      const minDrawnForOneAway = 4;
       if (oneAway.isOneAway && drawnCount >= minDrawnForOneAway) {
         hasAutoTriggeredBotRef.current = true;
         fetch('/api/games/claim', {

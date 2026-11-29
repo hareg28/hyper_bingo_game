@@ -695,6 +695,14 @@ export async function checkAndTriggerBotWin(
           neededNumbers = d2Count > d1Count ? d2Nums : d1Nums;
         } else if (pattern.includes('Corner') || pattern.includes('ማዕዘናት')) {
           neededNumbers = [grid[0][0], grid[0][4], grid[4][0], grid[4][4]];
+        } else if (pattern.includes('Full House') || pattern.includes('ሙሉ') || isWeekendGame) {
+          neededNumbers = [];
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 5; c++) {
+              if (r === 2 && c === 2) continue;
+              neededNumbers.push(grid[r][c]);
+            }
+          }
         }
 
         if (neededNumbers.length > 0) {

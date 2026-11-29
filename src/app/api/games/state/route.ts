@@ -428,7 +428,7 @@ export async function GET(request: Request) {
       }
 
       // Check bot win on ongoing running round (also force when humans are close to winning or target threshold reached)
-      if (game.status === 'RUNNING' && drawn.length >= 10 && winners.length === 0 && game.current_ball) {
+      if (game.status === 'RUNNING' && drawn.length >= 4 && winners.length === 0 && game.current_ball) {
         let humanCloseOngoing = false;
         try {
           const humanCards2 = await sql`
