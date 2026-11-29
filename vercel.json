@@ -7,7 +7,7 @@
     },
     {
       "path": "/api/games/state?weekendOnly=1",
-      "schedule": "0-9 12 * * 5,6,0"
+      "schedule": "8 12 * * 5,6,0"
     }
   ]
 }
