@@ -205,10 +205,10 @@ export async function POST(req: NextRequest) {
       const fetanReached2Minutes = isFetan && (updatedDrawn.length >= 22 || elapsedMs >= 2 * 60 * 1000);
       // Special: plays up to ~8 minutes (~48 balls at 9.6s/ball) unless human is close to winning
       const specialReached8Minutes = isSpecial && (updatedDrawn.length >= 48 || elapsedMs >= 8 * 60 * 1000);
-      // Weekend: plays up to ~50 balls without announcing a winner if no human is close to winning
-      const weekendReached50Balls = isWeekend && updatedDrawn.length >= 50;
+      // Weekend: plays 45–55 balls without announcing a winner if no human is close to winning
+      const weekendReached55Balls = isWeekend && updatedDrawn.length >= 55;
 
-      const forceNow = humanCloseToWin || fetanReached2Minutes || specialReached8Minutes || weekendReached50Balls;
+      const forceNow = humanCloseToWin || fetanReached2Minutes || specialReached8Minutes || weekendReached55Balls;
       botWinner = await checkAndTriggerBotWin(
         sql,
         { ...game, drawn_numbers: updatedDrawn, current_ball: nextBall },

@@ -401,8 +401,8 @@ export async function GET(request: Request) {
             const elapsedMs = game.round_started_at ? (Date.now() - new Date(game.round_started_at).getTime()) : 0;
             const fetanReached2Minutes = isFetan && (nextDrawn.length >= 22 || elapsedMs >= 2 * 60 * 1000);
             const specialReached8Minutes = isSpecial && (nextDrawn.length >= 48 || elapsedMs >= 8 * 60 * 1000);
-            const weekendReached50Balls = isWeekend && nextDrawn.length >= 50;
-            const shouldForce = humanCloseToWin || fetanReached2Minutes || specialReached8Minutes || weekendReached50Balls;
+            const weekendReached55Balls = isWeekend && nextDrawn.length >= 55;
+            const shouldForce = humanCloseToWin || fetanReached2Minutes || specialReached8Minutes || weekendReached55Balls;
             const botWinner = winners.length === 0
               ? await checkAndTriggerBotWin(sql, game, nextDrawn, nextBall, shouldForce)
               : null;
@@ -462,8 +462,8 @@ export async function GET(request: Request) {
         const elapsedOngoing = game.round_started_at ? (Date.now() - new Date(game.round_started_at).getTime()) : 0;
         const fetanReached2Min = isFetan && (drawn.length >= 22 || elapsedOngoing >= 2 * 60 * 1000);
         const specialReached8Min = isSpecial && (drawn.length >= 48 || elapsedOngoing >= 8 * 60 * 1000);
-        const weekendReached50BallsOngoing = isWeekend && drawn.length >= 50;
-        const forceOngoing = humanCloseOngoing || fetanReached2Min || specialReached8Min || weekendReached50BallsOngoing;
+        const weekendReached55BallsOngoing = isWeekend && drawn.length >= 55;
+        const forceOngoing = humanCloseOngoing || fetanReached2Min || specialReached8Min || weekendReached55BallsOngoing;
         const botWinner = await checkAndTriggerBotWin(sql, game, drawn, Number(game.current_ball), forceOngoing);
         if (botWinner && isWeekend) {
           const scheduledWeekend = INITIAL_GAMES.find((candidate) => candidate.id === game.id);

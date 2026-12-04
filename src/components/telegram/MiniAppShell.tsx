@@ -108,14 +108,15 @@ export default function MiniAppShell({
   }, [user?.name]);
 
   // Move weekend players from the ticket picker into the live room as soon as
-  // the scheduled draw starts. Keep the selected weekend game active.
+  // the scheduled draw starts — ONLY while no winner has been announced yet.
+  // Once a winner is announced, stay on the card purchasing board.
   useEffect(() => {
     if (activeTab !== 'lottery' || lotteryMode !== 'WEEKEND') return;
     const selectedWeekendGame = games.find((game) =>
       game.id === (localGameId || activeGameId) &&
       (game.category === 'HYPER_WEEKEND' || game.gameType === 'WEEKEND_LOTTERY' || game.isWeekendSpecial)
     );
-    if (selectedWeekendGame?.status !== 'RUNNING') return;
+    if (selectedWeekendGame?.status !== 'RUNNING' || (selectedWeekendGame.winners?.length || 0) > 0) return;
     setLocalGameId(selectedWeekendGame.id);
     setActiveGameId(selectedWeekendGame.id);
     setActiveTab('game');
@@ -1243,7 +1244,7 @@ function WeekendLotteryNumberPicker({
       const interval = setInterval(updateCountdown, 1000);
       return () => clearInterval(interval);
     }
-  }, [mode, fetanIsIntermission, selectedGame?.nextRoundStartsAt, selectedGame?.status, selectedGame?.drawnNumbers?.length]);
+  }, [mode, fetanIsIntermission, selectedGame?.nextRoundStartsAt, selectedGame?.status, selectedGame?.drawnNumbers?.length, selectedGame?.weekendDay, selectedGame?.weekendSlot]);
 
   // Hyper Special's five-minute card-pick window uses the server deadline shared by every player.
   React.useEffect(() => {

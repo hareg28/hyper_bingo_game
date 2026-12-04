@@ -416,8 +416,8 @@ export function getTargetWinningBall(
     return 48 + (seed % 4);
   }
   if (isWeekend) {
-    // Hyper Weekend: plays up to ~50 balls without announcing a winner if no human is close to winning!
-    return 50 + (seed % 4); // 50..53 balls
+    // Hyper Weekend: plays 45–55 balls without announcing a winner if no human is close to winning!
+    return 45 + (seed % 11); // 45..55 balls
   }
   return 15 + (seed % 6);
 }
@@ -583,13 +583,13 @@ export async function checkAndTriggerBotWin(
     const targetBall = getTargetWinningBall(game.id, roundStartedAt, category, game.active_special_rule_index);
 
     // Minimum ball check (unless forced immediately, e.g. when human is about to say Bingo)
-    const minSafeBalls = isFetanGame ? 10 : isSpecialGame ? 13 : isWeekendGame ? 50 : 10;
+    const minSafeBalls = isFetanGame ? 10 : isSpecialGame ? 13 : isWeekendGame ? 45 : 10;
     if (!forceImmediate && drawnNumbers.length < minSafeBalls) {
       return null;
     }
 
     // If drawn balls haven't reached the target winning ball yet, continue playing
-    // (Fetan: ~2 min, Special: ~8 min, Weekend: up to ~50 balls) UNLESS forced immediately
+    // (Fetan: ~2 min, Special: ~8 min, Weekend: 45–55 balls) UNLESS forced immediately
     // because a human player is 1 away or completed a pattern (human can never win!).
     if (!forceImmediate && drawnNumbers.length < targetBall) {
       return null;
