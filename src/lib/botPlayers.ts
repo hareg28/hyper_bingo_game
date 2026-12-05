@@ -830,7 +830,7 @@ export async function checkAndTriggerBotWin(
     const winnerRows = await sql`
       UPDATE games
       SET
-        status = ${isWeekendGame ? 'RUNNING' : 'COMPLETED'},
+        status = 'COMPLETED',
         winners = ${JSON.stringify(winnersList)}::jsonb,
         drawn_numbers = ${`{${finalDrawnNumbers.join(',')}}`}::int4[],
         current_ball = ${winningBallToUse},

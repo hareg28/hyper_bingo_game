@@ -702,6 +702,7 @@ export default function BingoGameRoom({ gameId, onBack, onChangeGameId, onOpenLo
         completed = true;
         weekendWinnerRedirectedGameIdRef.current = currentGame.id;
         setShowWinnerModal(false);
+        resetGameRoundRef.current(currentGame.id);
         openLotteryTabRef.current?.();
       };
 
@@ -3271,7 +3272,10 @@ export default function BingoGameRoom({ gameId, onBack, onChangeGameId, onOpenLo
                   disabled={isWeekendGame && announcementSecondsLeft > 0}
                   onClick={() => {
                     if (isWeekendGame) {
-                      if (announcementSecondsLeft <= 0) openLotteryTabRef.current?.();
+                      if (announcementSecondsLeft <= 0) {
+                        resetGameRoundRef.current(currentGame.id);
+                        openLotteryTabRef.current?.();
+                      }
                       setShowWinnerModal(false);
                       return;
                     }

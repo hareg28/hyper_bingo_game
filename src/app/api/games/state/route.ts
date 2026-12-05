@@ -139,18 +139,21 @@ export async function GET(request: Request) {
       if (!weekendRoundKey) {
         await sql`
           WITH old_round AS (
-            SELECT id FROM games
-            WHERE id = ${weekendGame.id} AND weekend_round_key IS NOT NULL
+            SELECT id, status FROM games
+            WHERE id = ${weekendGame.id} AND (weekend_round_key IS NOT NULL OR status IN ('RUNNING', 'COMPLETED'))
           ), expired_cards AS (
             DELETE FROM game_cards
-            WHERE game_id IN (SELECT id FROM old_round)
+            WHERE game_id IN (SELECT id FROM old_round WHERE status IN ('RUNNING', 'COMPLETED'))
             RETURNING id
           )
           UPDATE games
           SET status = 'OPEN', drawn_numbers = '{}', current_ball = NULL, round_started_at = NULL,
               last_ball_drawn_at = NULL, winners = '[]'::jsonb,
               blocked_cards = '{}', blocked_players = '{}',
-              current_players = (SELECT COUNT(*)::integer FROM game_cards WHERE game_id = ${weekendGame.id} AND is_paid IS DISTINCT FROM FALSE),
+              current_players = CASE
+                WHEN status IN ('RUNNING', 'COMPLETED') THEN 0
+                ELSE (SELECT COUNT(*)::integer FROM game_cards WHERE game_id = ${weekendGame.id} AND is_paid IS DISTINCT FROM FALSE)
+              END,
               weekend_round_key = NULL, updated_at = NOW()
           WHERE id = ${weekendGame.id}
             AND (weekend_round_key IS NOT NULL OR status IN ('RUNNING', 'COMPLETED'))
@@ -176,14 +179,7 @@ export async function GET(request: Request) {
             current_players = (SELECT COUNT(*)::integer FROM game_cards WHERE game_id = ${weekendGame.id} AND is_paid IS DISTINCT FROM FALSE),
             weekend_round_key = ${weekendRoundKey}, updated_at = NOW()
         WHERE id = ${weekendGame.id}
-          AND (weekend_round_key IS DISTINCT FROM ${weekendRoundKey} OR status = 'OPEN')
-      `;
-      // Older deployments marked weekend games completed immediately after a
-      // winner. Keep the existing round running through its ten-minute slot.
-      await sql`
-        UPDATE games SET status = 'RUNNING', updated_at = NOW()
-        WHERE id = ${weekendGame.id} AND weekend_round_key = ${weekendRoundKey}
-          AND status = 'COMPLETED' AND winners <> '[]'::jsonb
+          AND weekend_round_key IS DISTINCT FROM ${weekendRoundKey}
       `;
     }
 
@@ -239,15 +235,16 @@ export async function GET(request: Request) {
       // leave the old board visible at 00:00 if no later poll reaches the DB.
       const specialRoundEnded = isSpecial && (game.status === 'RUNNING' || game.status === 'COMPLETED') && specialRoundStartedAt > 0 &&
         Date.now() >= specialRoundStartedAt + SPECIAL_ROUND_SECONDS * 1000;
-      const fullRoundEnded = specialRoundEnded || (game.status === 'COMPLETED' && drawn.length >= 75 && completionAt > 0 && Date.now() >= completionAt + 10_000);
-      const claimedRoundEnded = winners.length > 0 && latestClaimAt > 0 && Date.now() >= latestClaimAt + 10_000;
+      const announcementMs = isWeekend ? 30_000 : 10_000;
+      const fullRoundEnded = specialRoundEnded || (game.status === 'COMPLETED' && drawn.length >= 75 && completionAt > 0 && Date.now() >= completionAt + announcementMs);
+      const claimedRoundEnded = winners.length > 0 && latestClaimAt > 0 && Date.now() >= latestClaimAt + announcementMs;
       const scheduledGame = isWeekend ? INITIAL_GAMES.find((candidate) => candidate.id === game.id) : null;
       const activeWeekendKey = scheduledGame ? getWeekendRoundKey(scheduledGame) : null;
       const weekendRoundIsLive = isWeekend && Boolean(activeWeekendKey && game.weekend_round_key === activeWeekendKey);
       const fetanRoundEnded = isFetan && game.status === 'RUNNING' && specialRoundStartedAt > 0 &&
         Date.now() >= specialRoundStartedAt + FETAN_ROUND_SECONDS * 1000;
 
-      if ((fullRoundEnded || fetanRoundEnded || claimedRoundEnded) && !isWeekend) {
+      if (fullRoundEnded || fetanRoundEnded || claimedRoundEnded) {
         const catKey = String(game.category || game.game_type || '');
         const resetRows = await sql`
           WITH reset_game AS (

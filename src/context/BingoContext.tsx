@@ -2232,8 +2232,13 @@ export function BingoProvider({ children }: { children: ReactNode }) {
       return updated;
     });
     // For Fetan AND Special games, only seed a small initial batch so the gradual reveal effect can fill the rest
+    // For Weekend games, seed only the next week's initial progressive count so the board opens fresh
+    const isWeekendGame = game.category === 'HYPER_WEEKEND' || game.gameType === 'WEEKEND_LOTTERY' || gameId.includes('weekend');
     if (isGradualReveal) {
       const initialSeed = freshBotCards.slice(0, Math.ceil(freshBotCards.length * 0.08));
+      setLotterySoldMap((prev) => ({ ...prev, [gameId]: new Set<number>(initialSeed) }));
+    } else if (isWeekendGame) {
+      const initialSeed = freshBotCards.slice(0, Math.max(1, initialPlayersCount));
       setLotterySoldMap((prev) => ({ ...prev, [gameId]: new Set<number>(initialSeed) }));
     } else {
       setLotterySoldMap((prev) => ({ ...prev, [gameId]: new Set<number>(freshBotCards) }));

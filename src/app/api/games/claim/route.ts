@@ -186,11 +186,10 @@ export async function POST(req: NextRequest) {
     };
     const updatedWinners = [...currentWinners, winRecord];
 
-    // Weekend rounds remain live until the scheduled ten-minute slot ends.
     await sql`
       UPDATE games
       SET
-        status = ${isWeekend ? 'RUNNING' : 'COMPLETED'},
+        status = 'COMPLETED',
         winners = ${JSON.stringify(updatedWinners)}::jsonb,
         updated_at = NOW()
       WHERE id = ${gameId}
