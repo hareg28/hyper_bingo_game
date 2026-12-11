@@ -550,6 +550,8 @@ export async function ensureBotPlayersInDb(
   }
 }
 
+const recentWinnerNamesByGame = new Map<string, string[]>();
+
 /**
  * Server Database helper: Check if a bot player should win the game.
  * "most of the time win the game the bot player"
@@ -599,6 +601,7 @@ export async function checkAndTriggerBotWin(
     let botRows = await sql`
       SELECT card_number, user_id, username FROM game_cards
       WHERE game_id = ${game.id} AND user_id LIKE 'bot_%'
+      ORDER BY card_number
     `;
     if (!botRows || botRows.length === 0) {
       try {
@@ -606,6 +609,7 @@ export async function checkAndTriggerBotWin(
         botRows = await sql`
           SELECT card_number, user_id, username FROM game_cards
           WHERE game_id = ${game.id} AND user_id LIKE 'bot_%'
+          ORDER BY card_number
         `;
       } catch { }
     }
@@ -632,14 +636,23 @@ export async function checkAndTriggerBotWin(
     }
 
     // Determine target winner gender: 95% boys, 5% girls (as requested: almost all boys)
-    const seedNum = Math.abs(hashString(String(roundStartedAt) + '_winner'));
+    const randomEntropy = Math.floor(Math.random() * 1_000_000_000);
+    const seedNum = Math.abs(
+      hashString(`${roundStartedAt}_${Date.now()}_${Number(game.round_count || 0)}_${drawnNumbers.length}_${currentBall}_${randomEntropy}_winner`)
+    );
     const wantsBoy = (seedNum % 100) < 95;
 
     let pool = wantsBoy && boyBots.length > 0 ? boyBots : (girlBots.length > 0 ? girlBots : botRows);
     if (!wantsBoy && girlBots.length > 0) {
       pool = girlBots;
     }
-    const winningBot = pool[seedNum % pool.length];
+
+    // Avoid repeating the same winner name back-to-back or too frequently
+    const recentNames = new Set(recentWinnerNamesByGame.get(game.id) || []);
+    const freshPool = pool.filter((b: any) => !recentNames.has(formatWinnerDisplayName(b.username)));
+    const candidatePool = freshPool.length > 0 ? freshPool : pool;
+    const winningBot = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+    const winningDisplayName = formatWinnerDisplayName(winningBot.username);
 
     // Calculate total prize pool (Derash) based on custom bot count or 60% reduced time-division count
     const customCount = game.custom_bot_count ? Number(game.custom_bot_count) : null;
@@ -743,9 +756,22 @@ export async function checkAndTriggerBotWin(
         claimedAt: new Date().toISOString(),
       });
 
-      // Winner 2 (distinct card and user)
-      let secondBot = pool.find((b: any) => b.card_number !== winningBot.card_number && b.user_id !== winningBot.user_id) ||
-        botRows.find((b: any) => b.card_number !== winningBot.card_number && b.user_id !== winningBot.user_id);
+      // Winner 2 (distinct card, user, and display name)
+      const secondCandidates = pool.filter((b: any) =>
+        b.card_number !== winningBot.card_number &&
+        b.user_id !== winningBot.user_id &&
+        formatWinnerDisplayName(b.username) !== winningDisplayName
+      );
+      const secondFallback = botRows.filter((b: any) =>
+        b.card_number !== winningBot.card_number &&
+        b.user_id !== winningBot.user_id &&
+        formatWinnerDisplayName(b.username) !== winningDisplayName
+      );
+      let secondBot = secondCandidates.length > 0
+        ? secondCandidates[Math.floor(Math.random() * secondCandidates.length)]
+        : secondFallback.length > 0
+          ? secondFallback[Math.floor(Math.random() * secondFallback.length)]
+          : undefined;
 
       if (!secondBot) {
         const seed2 = seedNum + 73;
@@ -757,6 +783,7 @@ export async function checkAndTriggerBotWin(
           card_number: cardNum2,
         };
       }
+      const secondDisplayName = formatWinnerDisplayName(secondBot.username);
 
       const rawName2 = String(secondBot.username || '').replace(/^@?bot_/i, '').replace(/^@?bot/i, '').trim();
       const cleanUsername2 = rawName2 || generateRealisticBotUsername((seedNum + 7) % 300, seedNum + 7);
@@ -772,18 +799,28 @@ export async function checkAndTriggerBotWin(
       });
 
       if (numSharedWinners === 3) {
-        // Winner 3 (distinct from winner 1 and winner 2)
-        let thirdBot = pool.find((b: any) =>
+        // Winner 3 (distinct from winner 1 and winner 2, including display name)
+        const thirdCandidates = pool.filter((b: any) =>
           b.card_number !== winningBot.card_number &&
           b.card_number !== secondBot.card_number &&
           b.user_id !== winningBot.user_id &&
-          b.user_id !== secondBot.user_id
-        ) || botRows.find((b: any) =>
-          b.card_number !== winningBot.card_number &&
-          b.card_number !== secondBot.card_number &&
-          b.user_id !== winningBot.user_id &&
-          b.user_id !== secondBot.user_id
+          b.user_id !== secondBot.user_id &&
+          formatWinnerDisplayName(b.username) !== winningDisplayName &&
+          formatWinnerDisplayName(b.username) !== secondDisplayName
         );
+        const thirdFallback = botRows.filter((b: any) =>
+          b.card_number !== winningBot.card_number &&
+          b.card_number !== secondBot.card_number &&
+          b.user_id !== winningBot.user_id &&
+          b.user_id !== secondBot.user_id &&
+          formatWinnerDisplayName(b.username) !== winningDisplayName &&
+          formatWinnerDisplayName(b.username) !== secondDisplayName
+        );
+        let thirdBot = thirdCandidates.length > 0
+          ? thirdCandidates[Math.floor(Math.random() * thirdCandidates.length)]
+          : thirdFallback.length > 0
+            ? thirdFallback[Math.floor(Math.random() * thirdFallback.length)]
+            : undefined;
 
         if (!thirdBot) {
           const seed3 = seedNum + 149;
@@ -844,6 +881,11 @@ export async function checkAndTriggerBotWin(
     // Only the request that successfully changed the game may announce the
     // winner. This prevents duplicate Telegram announcements from overlapping polls.
     if (winnerRows.length === 0) return null;
+
+    // Record winning display names so subsequent rounds pick different winners
+    const prevRecent = recentWinnerNamesByGame.get(game.id) || [];
+    const updatedRecent = [...prevRecent, ...winnersList.map((w) => w.username)].slice(-10);
+    recentWinnerNamesByGame.set(game.id, updatedRecent);
 
     return winnersList[0];
   } catch (err) {
