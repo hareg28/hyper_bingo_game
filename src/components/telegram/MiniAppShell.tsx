@@ -19,7 +19,6 @@ import { WINNERS_CUT_PCT } from '../../lib/store';
 import { subscribeToMiniAppActivity } from '../../lib/miniAppActivity';
 
 const SUPPORT_PHONE_1 = process.env.NEXT_PUBLIC_SUPPORT_PHONE_1 || '0912738543';
-const SUPPORT_PHONE_2 = '0938922481';
 
 // Dynamic reliable display title formatter
 function getGameDisplayName(g: { entryPrice: number; gameType?: string; isWeekendSpecial?: boolean; name?: string; category?: string; weekendDay?: string; weekendSlot?: string }, lang: string): string {
@@ -638,13 +637,7 @@ export default function MiniAppShell({
                       href={`tel:${SUPPORT_PHONE_1.replace(/\s+/g, '')}`}
                       className="text-xs font-black text-white hover:text-amber-300 transition flex items-center gap-1"
                     >
-                      <span className="text-[10px] text-amber-300 font-bold">1:</span> {SUPPORT_PHONE_1}
-                    </a>
-                    <a
-                      href={`tel:${SUPPORT_PHONE_2.replace(/\s+/g, '')}`}
-                      className="text-xs font-black text-white hover:text-amber-300 transition flex items-center gap-1"
-                    >
-                      <span className="text-[10px] text-amber-300 font-bold">2:</span> {SUPPORT_PHONE_2}
+                      {SUPPORT_PHONE_1}
                     </a>
                   </div>
                   <a
@@ -772,8 +765,6 @@ export default function MiniAppShell({
                     <div>📞 {language === 'am' ? 'የደንበኞች ድጋፍ:' : 'Customer Support:'}</div>
                     <div className="flex items-center justify-center gap-2 font-bold text-amber-600 flex-wrap">
                       <a href={`tel:${SUPPORT_PHONE_1.replace(/\s+/g, '')}`} className="hover:underline">{SUPPORT_PHONE_1}</a>
-                      <span>•</span>
-                      <a href={`tel:${SUPPORT_PHONE_2.replace(/\s+/g, '')}`} className="hover:underline">{SUPPORT_PHONE_2}</a>
                     </div>
                   </div>
                 </div>
@@ -932,15 +923,9 @@ export default function MiniAppShell({
                   </div>
                   <div className="text-xs space-y-1.5">
                     <div className="flex items-center justify-between bg-slate-800/80 p-2 rounded-xl">
-                      <span className="text-slate-400 text-[11px] font-medium">ስልክ 1 (Phone 1):</span>
+                      <span className="text-slate-400 text-[11px] font-medium">ስልክ (Phone):</span>
                       <a href={`tel:${SUPPORT_PHONE_1.replace(/\s+/g, '')}`} className="font-bold text-amber-300 hover:underline">
                         {SUPPORT_PHONE_1}
-                      </a>
-                    </div>
-                    <div className="flex items-center justify-between bg-slate-800/80 p-2 rounded-xl">
-                      <span className="text-slate-400 text-[11px] font-medium">ስልክ 2 (Phone 2):</span>
-                      <a href={`tel:${SUPPORT_PHONE_2.replace(/\s+/g, '')}`} className="font-bold text-amber-300 hover:underline">
-                        {SUPPORT_PHONE_2}
                       </a>
                     </div>
                     <div className="flex items-center justify-between bg-slate-800/80 p-2 rounded-xl">
